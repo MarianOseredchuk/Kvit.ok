@@ -1,9 +1,8 @@
 from flask import Blueprint, render_template, request, jsonify, redirect, url_for
 from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
-from sqlalchemy import or_
 from app.extensions import db
-from app.models import User
+from app.models import User, insert_with_id, new_user, to_text
 
 auth_bp = Blueprint('auth', __name__)
 
@@ -22,36 +21,38 @@ def register_page():
 @auth_bp.route('/api/register', methods=['POST'])
 def api_register():
     data = request.get_json()
-    name = data.get('name')
-    email = data.get('email')
+    name = to_text(data.get('name'))
+    email = to_text(data.get('email'))
     password = data.get('password')
-    role = data.get('role', 'client') 
+    role = to_text(data.get('role')) 
+    if role is None:
+        role = 'client'
 
-    if email and User.query.filter_by(email=email).first():
+    if email and User.find({'email': email}):
         return jsonify({'success': False, 'message': 'Email вже зайнятий!'})
     
-    if User.query.filter_by(name=name).first():
+    if User.find({'name': name}):
         return jsonify({'success': False, 'message': 'Це ім\'я вже зайняте!'})
 
     hashed_pw = generate_password_hash(password, method='pbkdf2:sha256')
-    new_user = User(name=name, email=email, password=hashed_pw, role=role)
+    if name is None:
+        return jsonify({'success': False, 'message': 'Вкажіть ім\'я!'})
     
     try:
-        db.session.add(new_user)
-        db.session.commit()
-        login_user(new_user)
+        document = new_user(name, email, hashed_pw, role)
+        insert_with_id(db.users, document)
+        login_user(User(document))
         return jsonify({'success': True})
     except Exception as e:
-        db.session.rollback()
         return jsonify({'success': False, 'message': str(e)})
 
 @auth_bp.route('/api/login', methods=['POST'])
 def api_login():
     data = request.get_json()
-    login_input = data.get('email') 
+    login_input = to_text(data.get('email')) 
     password = data.get('password')
 
-    user = User.query.filter(or_(User.email == login_input, User.name == login_input)).first()
+    user = User.find({'$or': [{'email': login_input}, {'name': login_input}]})
 
     if user and check_password_hash(user.password, password):
         login_user(user)

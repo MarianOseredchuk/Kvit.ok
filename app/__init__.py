@@ -15,11 +15,11 @@ def create_app():
     login_manager.init_app(app)
 
     # Імпорт моделей для login_manager (щоб він знав про User)
-    from app.models import User
+    from app.models import User, create_indexes
 
     @login_manager.user_loader
     def load_user(user_id):
-        return User.query.get(int(user_id))
+        return User.get(user_id)
 
     # Реєстрація Blueprint-ів (маршрутів)
     from app.routes.main import main_bp
@@ -32,7 +32,6 @@ def create_app():
     app.register_blueprint(events_bp)
     app.register_blueprint(admin_bp)
 
-    with app.app_context():
-        db.create_all()
+    create_indexes()
 
     return app

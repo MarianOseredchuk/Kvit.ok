@@ -6,7 +6,7 @@ from werkzeug.security import generate_password_hash
 # --- ВИПРАВЛЕНІ ІМПОРТИ ДЛЯ НОВОЇ СТРУКТУРИ ---
 from app import create_app          # Імпорт фабрики додатка
 from app.extensions import db       # Імпорт бази даних
-from app.models import Event, User  # Імпорт моделей
+from app.models import User, insert_with_id, new_user  # Імпорт моделей
 
 # --- НАЛАШТУВАННЯ ---
 DAYS_TO_GENERATE = 30
@@ -135,11 +135,10 @@ def seed_dynamic():
     
     # Очищення бази (за бажанням)
     try:
-        db.session.query(Event).delete()
-        db.session.commit()
+        db.events.delete_many({})
+        db.users.update_many({}, {'$set': {'booked_events': []}})
         print("🗑️  Старі події видалено.")
     except Exception as e:
-        db.session.rollback()
         print(f"⚠️  Не вдалося очистити базу: {e}")
 
     current_date = date.today()
@@ -163,7 +162,7 @@ def seed_dynamic():
             hour = random.choice([17, 18, 19, 20])
             minutes = random.choice(["00", "30"])
 
-            event = Event(
+            event = dict(
                 title=event_data["title"],
                 date=current_date.strftime("%Y-%m-%d"),
                 time=f"{hour}:{minutes}",
@@ -175,29 +174,22 @@ def seed_dynamic():
                 total_seats=random.choice([100, 300, 500, 800]),
                 remaining_seats=random.randint(10, 100)
             )
-            db.session.add(event)
+            insert_with_id(db.events, event)
             total += 1
             print(f" [+] {event_data['title']}")
 
         current_date += timedelta(days=1)
 
     # Перевірка адміна
-    if not User.query.filter_by(name="admin").first():
+    if not User.find({"name": "admin"}):
         hashed_pw = generate_password_hash("admin", method='pbkdf2:sha256')
-        admin = User(name="admin", email="admin@kvitok.com", password=hashed_pw, role="admin")
-        db.session.add(admin)
+        insert_with_id(db.users, new_user("admin", "admin@kvitok.com", hashed_pw, "admin"))
         print("👤 Адмін створений.")
 
-    try:
-        db.session.commit()
-        print(f"\n✅ ГОТОВО! Створено {total} різноманітних подій.")
-    except Exception as e:
-        db.session.rollback()
-        print(f"❌ Помилка: {e}")
+    print(f"\n✅ ГОТОВО! Створено {total} різноманітних подій.")
 
 if __name__ == '__main__':
     # Створюємо додаток через фабрику
     app = create_app()
     with app.app_context():
-        db.create_all()
         seed_dynamic()

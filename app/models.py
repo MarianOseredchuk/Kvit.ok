@@ -1,30 +1,61 @@
 from flask_login import UserMixin
+from pymongo.errors import DuplicateKeyError
 from app.extensions import db
 
-# Таблиця зв'язку (Many-to-Many)
-bookings = db.Table('bookings',
-    db.Column('user_id', db.Integer, db.ForeignKey('user.id'), primary_key=True),
-    db.Column('event_id', db.Integer, db.ForeignKey('event.id'), primary_key=True)
-)
 
-class User(UserMixin, db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(100), unique=True, nullable=False)
-    email = db.Column(db.String(100), unique=True, nullable=True) 
-    password = db.Column(db.String(200), nullable=False)
-    role = db.Column(db.String(20), default='client')
-    
-    booked_events = db.relationship('Event', secondary=bookings, backref='attendees')
+def to_id(value):
+    """ID з запиту -> число, або None, якщо це не число."""
+    try:
+        return int(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
 
-class Event(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    title = db.Column(db.String(150), nullable=False)
-    date = db.Column(db.String(50))
-    time = db.Column(db.String(20))
-    location = db.Column(db.String(100))
-    type = db.Column(db.String(50))
-    price = db.Column(db.Integer, default=0)
-    description = db.Column(db.Text, default="")
-    image_url = db.Column(db.String(500)) 
-    total_seats = db.Column(db.Integer, default=100)
-    remaining_seats = db.Column(db.Integer)
+
+def to_text(value):
+    """Текстові поля зберігаємо лише рядками (захист від об'єктів з JSON у запитах)."""
+    return None if value is None else str(value)
+
+
+def insert_with_id(collection, document):
+    """Додає документ із наступним числовим _id і повертає цей _id."""
+    while True:
+        last = collection.find_one(sort=[('_id', -1)], projection={'_id': 1})
+        document['_id'] = last['_id'] + 1 if last else 1
+        try:
+            collection.insert_one(document)
+            return document['_id']
+        except DuplicateKeyError as e:
+            # Повторюємо, тільки якщо цей _id щойно зайняв паралельний запит
+            if '_id' not in (e.details or {}).get('keyPattern', {}):
+                raise
+
+
+def create_indexes():
+    db.users.create_index('name', unique=True)
+    # email необов'язковий, тому унікальність лише для заповнених
+    db.users.create_index('email', unique=True,
+                          partialFilterExpression={'email': {'$type': 'string'}})
+
+
+def new_user(name, email, password, role='client'):
+    return {'name': name, 'email': email, 'password': password,
+            'role': role, 'booked_events': []}
+
+
+class User(UserMixin):
+    def __init__(self, document):
+        self.id = document['_id']
+        self.name = document['name']
+        self.email = document.get('email')
+        self.password = document['password']
+        self.role = document.get('role', 'client')
+        self.booked_events = document.get('booked_events', [])  # список ID подій
+
+    @classmethod
+    def find(cls, query):
+        document = db.users.find_one(query, sort=[('_id', 1)])
+        return cls(document) if document else None
+
+    @classmethod
+    def get(cls, user_id):
+        return cls.find({'_id': to_id(user_id)})

@@ -26,7 +26,15 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-5. Ініціалізація даних (опційно):
+4. База даних: MongoDB. Має бути запущений сервер на `localhost:27017` (інша адреса задається змінною `MONGO_URI`).
+
+   Щоб перенести дані зі старої SQLite-бази (один раз):
+
+```powershell
+python migrate_sqlite_to_mongo.py
+```
+
+5. Ініціалізація даних (опційно, видаляє всі наявні події):
 
 ```powershell
 python seed_dynamic.py

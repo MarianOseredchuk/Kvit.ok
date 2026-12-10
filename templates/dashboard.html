@@ -226,11 +226,10 @@
                 } else {
                     container.innerHTML = '';
                     events.forEach(ev => {
-                        const safeDesc = (ev.description || "").replace(/"/g, '&quot;');
                         const safeImg = ev.image_url || "";
 
                         // ... всередині events.forEach
-                        container.innerHTML += `
+                        container.insertAdjacentHTML('beforeend', `
     <div class="event-list-card glass-effect" style="opacity: 1; transform: none; border-left: 5px solid var(--mint-primary);">
         <div class="event-time" style="font-size: 1.4em;">
             ${ev.time}<br>
@@ -247,8 +246,7 @@
                 <i class="fas fa-check"></i> Куплено
             </button>
             
-            <button class="main-cta-button" style="background-color: #95a5a6; font-size: 0.8em;"
-                onclick="openDashDetails('${ev.title}', '${ev.time}', '${ev.location}', '${safeDesc}', '${safeImg}')">
+            <button class="main-cta-button dash-info-btn" style="background-color: #95a5a6; font-size: 0.8em;">
                 <i class="fas fa-info-circle"></i> Інфо
             </button>
 
@@ -258,7 +256,9 @@
             </button>
         </div>
     </div>
-`;
+`);
+                        container.lastElementChild.querySelector('.dash-info-btn').addEventListener('click', () =>
+                            openDashDetails(ev.title, ev.time, ev.location, ev.description || "", safeImg));
                     });
                 }
             } catch (error) {

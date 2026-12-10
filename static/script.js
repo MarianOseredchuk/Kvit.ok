@@ -53,7 +53,6 @@ document.addEventListener("DOMContentLoaded", async function () {
                 const card = document.createElement('div');
                 card.className = `event-list-card glass-effect delay-${index % 3}`;
                 
-                const safeDesc = (ev.description || "").replace(/"/g, '&quot;');
                 const safeImg = ev.image_url || "";
                 let thumbHtml = '';
                 if (safeImg && safeImg !== 'null') {
@@ -75,17 +74,19 @@ document.addEventListener("DOMContentLoaded", async function () {
                     </div>
                     
                     <div class="event-action" style="display:flex; flex-direction:column; gap:5px;">
-                        <button class="main-cta-button" style="background-color: #95a5a6;"
-                            onclick="openDetailsModal('${ev.id}', '${ev.title}', '${ev.time}', '${ev.location}', '${safeDesc}', '${safeImg}', '${ev.price}', '${ev.remaining_seats}')">
+                        <button class="main-cta-button details-btn" style="background-color: #95a5a6;">
                             <i class="fas fa-info-circle"></i> Інфо
                         </button>
 
-                        <button class="main-cta-button" 
-                            onclick="openBookModal('${ev.id}', '${ev.title}', '${ev.price || 0}', '${ev.remaining_seats || 100}')">
+                        <button class="main-cta-button book-btn">
                             Зареєструватись
                         </button>
                     </div>
                 `;
+                card.querySelector('.details-btn').addEventListener('click', () =>
+                    openDetailsModal(ev.id, ev.title, ev.time, ev.location, ev.description || "", safeImg, ev.price, ev.remaining_seats));
+                card.querySelector('.book-btn').addEventListener('click', () =>
+                    openBookModal(ev.id, ev.title, ev.price || 0, ev.remaining_seats || 100));
                 eventsContainer.appendChild(card);
             });
             eventsContainer.style.display = 'block';
